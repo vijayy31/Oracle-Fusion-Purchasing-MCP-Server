@@ -59,6 +59,7 @@ async def get_multiple_purchase_orders_details(
     created_from: date | None = None,
     created_to: date | None = None,
     po_number_starts_with: str | None = None,
+    procurement_business_unit: str | None = None,
     limit: int = 15,
     offset: int = 0,
     sort_order: str = "desc"
@@ -71,6 +72,7 @@ async def get_multiple_purchase_orders_details(
 
     Args: All args are optional
         po_number_starts_with: PO Number starts with to filter by
+        procurement_business_unit: Procurement Business Unit to filter by.
         supplier: Supplier Name to filter by.
         buyer: Buyer Name to filter by.
         status: Status of the Purchase Order to filter by.
@@ -92,7 +94,7 @@ async def get_multiple_purchase_orders_details(
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
             raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
 
-        allowed_status = ["open", "closed", "closed for invoicing", "closed for receiving", "cancelled"]
+        allowed_status = ["open", "closed", "closed for invoicing", "closed for receiving", "canceled"]
         if status and status.lower() not in allowed_status:
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: Status should be one of {', '.join(allowed_status)}")
             raise ToolError(f"Argument invalid: Status should be one of {', '.join(allowed_status)}")
@@ -107,20 +109,20 @@ async def get_multiple_purchase_orders_details(
 
         query = ""
         if po_number_starts_with:
-            query = query + f"OrderNumber>={po_number_starts_with.upper()}"
+            query = query + f"OrderNumber LIKE '{po_number_starts_with.strip().upper()}*';"
         if supplier:
-            query= query + f"Supplier={supplier.strip().upper()};"
+            query= query + f"Supplier='{supplier.strip().upper()}';"
         if buyer:
-            query = query + f"BuyerDisplayName={buyer.strip().title()};"
+            query = query + f"BuyerDisplayName='{buyer.strip().title()}';"
         if status:
-            query = query + f"StatusCode={status.strip().upper()};"
+            query = query + f"StatusCode='{status.strip().upper()}';"
+        if procurement_business_unit:
+            query = query + f"ProcurementBU='{procurement_business_unit.strip().upper()}';"
         if created_from:
             query = query + f"CreationDate>={created_from}T00:00:00.000+05:30;"
         if created_to:
-            query = query + f"CreationDate<{created_to}T23:59:59.000+05:30;"
+            query = query + f"CreationDate<={created_to}T23:59:59.000+05:30;"
         
-        if (created_from and created_to) or created_from or po_number_starts_with:
-            sort_order="asc"
 
         params = {
             "limit": limit,
