@@ -11,9 +11,7 @@ This server provides tools to retrieve and search purchasing information, includ
 - Supplier search is now case-insensitive.
 - PO and agreement numbers are now safely quoted in queries.
 - New optional `ORA_TIMEZONE_OFFSET` setting for date filters (default: UTC).
-- Settings from your MCP client config now take priority over a local `.env` file.
-- Limit must now be at least 1.
-- Corrected tool names in log and error messages.
+- Settings from MCP client config now take priority over a local `.env` file.
 
 ## Features
 
