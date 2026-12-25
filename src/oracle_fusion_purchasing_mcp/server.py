@@ -4,6 +4,7 @@ from fastmcp.exceptions import ToolError
 from oracle_fusion_purchasing_mcp.utils.exception import ConfigurationError
 from oracle_fusion_purchasing_mcp.utils.logger import logger
 from oracle_fusion_purchasing_mcp.utils.api_call import oracle_get, lifespan
+from oracle_fusion_purchasing_mcp.utils.helper import esc
 
 from dotenv import load_dotenv
 load_dotenv(override=True)
@@ -94,7 +95,7 @@ async def get_multiple_purchase_orders_details(
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
             raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
 
-        allowed_status = ["open", "closed", "closed for invoicing", "closed for receiving", "canceled"]
+        allowed_status = ["open", "closed", "closed for invoicing", "closed for receiving", "canceled", "hold"]
         if status and status.lower() not in allowed_status:
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: Status should be one of {', '.join(allowed_status)}")
             raise ToolError(f"Argument invalid: Status should be one of {', '.join(allowed_status)}")
@@ -107,23 +108,23 @@ async def get_multiple_purchase_orders_details(
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: created_from cannot be after created_to")
             raise ToolError(f"Argument invalid: created_from cannot be after created_to")
 
-        query = ""
+        filters=[]
         if po_number_starts_with:
-            query = query + f"OrderNumber LIKE '{po_number_starts_with.strip().upper()}*';"
+            filters.append(f"OrderNumber LIKE '{esc(po_number_starts_with)}%'")
         if supplier:
-            query= query + f"Supplier='{supplier.strip().upper()}';"
+            filters.append(f"UPPER(Supplier) LIKE UPPER('%{esc(supplier)}%')")
         if buyer:
-            query = query + f"BuyerDisplayName='{buyer.strip().title()}';"
+            filters.append(f"UPPER(BuyerDisplayName) LIKE UPPER('{esc(buyer)}%')")
         if status:
-            query = query + f"StatusCode='{status.strip().upper()}';"
+            filters.append(f"UPPER(StatusCode)=UPPER('{esc(status)}')")
         if procurement_business_unit:
-            query = query + f"ProcurementBU='{procurement_business_unit.strip().upper()}';"
+            filters.append(f"UPPER(ProcurementBU)=UPPER('{esc(procurement_business_unit)}')")
         if created_from:
-            query = query + f"CreationDate>={created_from}T00:00:00.000+05:30;"
+            filters.append(f"CreationDate>='{created_from}T00:00:00.000+05:30'")
         if created_to:
-            query = query + f"CreationDate<={created_to}T23:59:59.000+05:30;"
+            filters.append(f"CreationDate<='{created_to}T23:59:59.000+05:30'")
         
-
+        query = " and ".join(filters)
         params = {
             "limit": limit,
             "onlyData": True,
@@ -507,7 +508,7 @@ async def get_supplier_details(
         api_supplier_endpoint = f"/fscmRestApi/resources/{api_version}/suppliers"
 
         supplier_params = {
-            "q": f"Supplier={supplier_name}",
+            "q": f"UPPER(Supplier) LIKE '%{esc(supplier_name)}%'",
             "onlyData": True
         }
 
@@ -551,7 +552,7 @@ async def get_supplier_sites_details(
             api_supplier_endpoint = f"/fscmRestApi/resources/{api_version}/suppliers"
 
             supplier_params = {
-                "q": f"Supplier={supplier_name}",
+                "q": f"UPPER(Supplier) LIKE '%{esc(supplier_name)}%'",
                 "onlyData": True
             }
 
@@ -624,7 +625,7 @@ async def get_multiple_purchase_agreement_details(
     status: str | None = None,
     created_from: date | None = None,
     created_to: date | None = None,
-    procurement_bu: str | None = None,
+    procurement_business_unit: str | None = None,
     agreement_number_starts_with: str | None = None,
     limit: int = 15,
     offset: int = 0,
@@ -642,7 +643,7 @@ async def get_multiple_purchase_agreement_details(
         status: Status of the Agreement to filter by.
         created_from: Inclusive start date for filtering by creation date. Format: YYYY-MM-DD
         created_to: Inclusive end date for filtering by creation date. Format: YYYY-MM-DD
-        procurement_bu: Procurement Business Unit to filter by
+        procurement_business_unit: Procurement Business Unit to filter by
         agreement_number_starts_with: Agreement Number starts with to filter by
         limit: Maximum number of results to return. Default is 15. Maximum 50.
         offset: Number of records to skip, default 0
@@ -660,7 +661,7 @@ async def get_multiple_purchase_agreement_details(
             logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
             raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
 
-        allowed_status = ["open", "closed", "cancelled"]
+        allowed_status = ["open", "closed", "canceled", "hold"]
         if status and status.lower() not in allowed_status:
             logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: Status should be one of {', '.join(allowed_status)}")
             raise ToolError(f"Argument invalid: Status should be one of {', '.join(allowed_status)}")
@@ -673,32 +674,30 @@ async def get_multiple_purchase_agreement_details(
             logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: created_from cannot be after created_to")
             raise ToolError(f"Argument invalid: created_from cannot be greater than created_to")
 
-        query = ""
+        filter = []
         if agreement_number_starts_with:
-            query = query + f"AgreementNumber>={agreement_number_starts_with.upper()}"
+            filter.append(f"UPPER(AgreementNumber) LIKE UPPER('{esc(agreement_number_starts_with)}%')")
         if supplier:
-            query= query + f"Supplier={supplier.strip().upper()};"
+            filter.append(f"UPPER(Supplier) LIKE UPPER('%{esc(supplier)}%')")
         if buyer:
-            query = query + f"BuyerFullName={buyer.strip().title()};"
+            filter.append(f"UPPER(BuyerFullName) LIKE UPPER('%{esc(buyer)}%')")
         if status:
-            query = query + f"StatusCode={status.strip().upper()};"
+            filter.append(f"UPPER(StatusCode)= UPPER({esc(status)})")
+        if procurement_business_unit:
+            filter.append(f"UPPER(ProcurementBU) = UPPER({esc(procurement_business_unit)})")
         if created_from:
-            query = query + f"CreationDate>={created_from}T00:00:00.000+05:30;"
+            filter.append(f"CreationDate>={created_from}T00:00:00.000+05:30;")
         if created_to:
-            query = query + f"CreationDate<{created_to}T23:59:59.000+05:30;"
-        if procurement_bu:
-            query = query + f"ProcurementBU={procurement_bu}"
+            filter.append(f"CreationDate<{created_to}T23:59:59.000+05:30;")
 
-        if (created_from and created_to) or created_from or agreement_number_starts_with:
-            sort_order="asc"
-
+        query = " and ".join(filter)
         params = {
             "limit": limit,
             "onlyData": True,
             "orderBy":f"CreationDate:{sort_order.lower()}",
             "offset": offset,
         }
-
+      
         if query:
             params["q"] = query
 
@@ -789,7 +788,8 @@ async def get_purchase_agreement_lines_details(
 def main():
     try:
         logger.info("Starting the Oracle MCP Server...")
-        mcp.run(transport = "stdio")
+        # mcp.run(transport = "stdio")
+        mcp.run(transport = "http", host = "localhost", port = 8000)
 
     except ConfigurationError as exc:
         logger.exception(f"Oracle MCP startup failed: Server Stopped. Error: {exc}")

@@ -45,5 +45,5 @@ def status_code_error_msg(status_code):
 
     return message
 
-def add(a):
-    return a+5
+def esc(value):
+    return value.strip().replace("'", "''")

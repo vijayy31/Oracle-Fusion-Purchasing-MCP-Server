@@ -11,7 +11,8 @@ async def lifespan(server):
     config = get_env_variable()
 
     headers = {
-        "Accept": "application/json"
+        "Accept": "application/json",
+        "REST-Framework-Version": "2"
     }
 
     auth = httpx.BasicAuth(
