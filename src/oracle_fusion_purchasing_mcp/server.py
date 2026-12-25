@@ -788,8 +788,7 @@ async def get_purchase_agreement_lines_details(
 def main():
     try:
         logger.info("Starting the Oracle MCP Server...")
-        # mcp.run(transport = "stdio")
-        mcp.run(transport = "http", host = "localhost", port = 8000)
+        mcp.run(transport = "stdio")
 
     except ConfigurationError as exc:
         logger.exception(f"Oracle MCP startup failed: Server Stopped. Error: {exc}")
