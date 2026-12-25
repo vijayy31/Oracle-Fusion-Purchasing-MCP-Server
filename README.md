@@ -5,6 +5,16 @@ A read-Only MCP server uses STDIO transport that connects AI assistants to Oracl
 This server provides tools to retrieve and search purchasing information, including purchase orders, PO lines, schedules, receipts, invoices, shipments, suppliers and purchase agreements.
 (solely for Purchasing module)
 
+### What's New in 0.2.0
+- Uses Oracle REST Framework version 2 for all API requests.
+- Fixed purchase agreement search filters (status, business unit and date range).
+- Supplier search is now case-insensitive.
+- PO and agreement numbers are now safely quoted in queries.
+- New optional `ORA_TIMEZONE_OFFSET` setting for date filters (default: UTC).
+- Settings from your MCP client config now take priority over a local `.env` file.
+- Limit must now be at least 1.
+- Corrected tool names in log and error messages.
+
 ## Features
 
 * Retrieve individual purchase orders.
@@ -27,7 +37,7 @@ This server provides tools to retrieve and search purchasing information, includ
 * Oracle account with appropriate REST API permissions.
 * An MCP-compatible client.
 
-## Installation
+### Installation
 
 Install the Oracle Fusion Purchasing MCP server using uv:
 
@@ -53,12 +63,21 @@ The server requires Oracle Fusion connection details through environment variabl
 
 Create a `.env` file for local development with the following configuration:
 
-```dotenv
+```env
 ORA_BASEURL=https://your-oracle-fusion-instance
 ORA_USERNAME=your_username
 ORA_PASSWORD=your_password
 ORA_API_VERSION=11.13.18.05
+ORA_TIMEZONE_OFFSET=+00:00
 ```
+
+| Variable | Required | Description |
+|---|---|---|
+| `ORA_BASEURL` | Yes | Oracle Fusion instance URL (must use HTTPS) |
+| `ORA_USERNAME` | Yes | Oracle username |
+| `ORA_PASSWORD` | Yes | Oracle password |
+| `ORA_API_VERSION` | No | REST API version. Default: `11.13.18.05` |
+| `ORA_TIMEZONE_OFFSET` | No | Timezone for date filters, e.g. `+05:30`. Default: `+00:00` (UTC) |
 
 Replace the placeholder values with your Oracle Fusion instance details.
 
@@ -86,10 +105,12 @@ Using uvx
        "oracle-fusion-purchasing-mcp"
      ],
      "env": {
-       "ORA_BASEURL": "YOUR_ORACLE_BASE_URL",
-       "ORA_USERNAME": "YOUR_ORACLE_USERNAME",
-       "ORA_PASSWORD": "YOUR_ORACLE_PASSWORD"
-     }
+        "ORA_BASEURL": "YOUR_ORACLE_BASE_URL",
+        "ORA_USERNAME": "YOUR_ORACLE_USERNAME",
+        "ORA_PASSWORD": "YOUR_ORACLE_PASSWORD",
+        "ORA_API_VERSION": "11.13.18.05",
+        "ORA_TIMEZONE_OFFSET": "+00:00"
+      }
    }
  }
 }
@@ -165,7 +186,7 @@ Log files are stored in the user's home directory:
 - Linux/macOS: `~/.oracle_mcp/oracle_mcp.log`
 
 
-## Development Setup
+### Development Setup
 
 Clone the repository and navigate to the project directory.
 
@@ -181,7 +202,7 @@ Run the MCP server:
 uv run oracle-fusion-purchasing-mcp
 ```
 
-## Building the Package
+### Building the Package
 
 Build the Python distribution files:
 
@@ -206,7 +227,7 @@ This is an independent integration project and is not affiliated with, endorsed 
 Oracle and Oracle Fusion are trademarks of Oracle and/or its affiliates.
 
 ## Author
-Vijay
+Vijaybala N
 
 
 ## License

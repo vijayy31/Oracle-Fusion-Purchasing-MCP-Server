@@ -7,7 +7,7 @@ from oracle_fusion_purchasing_mcp.utils.api_call import oracle_get, lifespan
 from oracle_fusion_purchasing_mcp.utils.helper import esc
 
 from dotenv import load_dotenv
-load_dotenv(override=True)
+load_dotenv()
 from datetime import date
 
 mcp = FastMCP(
@@ -16,6 +16,7 @@ mcp = FastMCP(
 )
 
 ORACLE_API_VERSION = "11.13.18.05"
+DEFAULT_TZ_OFFSET = "+00:00"
 
 @mcp.tool
 async def get_one_purchase_order_details(ctx: Context, po_number: str) -> dict:
@@ -36,7 +37,7 @@ async def get_one_purchase_order_details(ctx: Context, po_number: str) -> dict:
             raise ToolError(f"Argument po_number cannot be empty. Please provide the valid PO number")
         
         params = {
-            "q": f"OrderNumber={po_number}",
+            "q": f"OrderNumber='{esc(po_number)}'",
             "onlyData": True
         }
 
@@ -87,20 +88,20 @@ async def get_multiple_purchase_orders_details(
         logger.info("Tool Calling STARTED: get_multiple_purchase_orders_details")
 
         #Validate pagination
-        if limit < 0 or limit > 50:
+        if limit < 1 or limit > 50:
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: Limit should be > 0 or < 50. Current Limit is {limit}")
             raise ToolError(f"Argument invalid: Limit should be > 0 or < 50. Current Limit is {limit}")
 
         if offset < 0:
-            logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
+            logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+            raise ToolError(f"Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
 
         allowed_status = ["open", "closed", "closed for invoicing", "closed for receiving", "canceled", "hold"]
         if status and status.lower() not in allowed_status:
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: Status should be one of {', '.join(allowed_status)}")
             raise ToolError(f"Argument invalid: Status should be one of {', '.join(allowed_status)}")
 
-        if sort_order not in ["asc", "desc"]:
+        if sort_order.lower() not in ["asc", "desc"]:
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: sort_order should be one of asc, desc")
             raise ToolError(f"Argument invalid: sort_order should be one of asc or desc")
 
@@ -108,6 +109,7 @@ async def get_multiple_purchase_orders_details(
             logger.warning(f"get_multiple_purchase_orders_details: Argument invalid: created_from cannot be after created_to")
             raise ToolError(f"Argument invalid: created_from cannot be after created_to")
 
+        tz = os.getenv("ORA_TIMEZONE_OFFSET") or DEFAULT_TZ_OFFSET
         filters=[]
         if po_number_starts_with:
             filters.append(f"OrderNumber LIKE '{esc(po_number_starts_with)}%'")
@@ -120,9 +122,9 @@ async def get_multiple_purchase_orders_details(
         if procurement_business_unit:
             filters.append(f"UPPER(ProcurementBU)=UPPER('{esc(procurement_business_unit)}')")
         if created_from:
-            filters.append(f"CreationDate>='{created_from}T00:00:00.000+05:30'")
+            filters.append(f"CreationDate>='{created_from}T00:00:00.000{tz}'")
         if created_to:
-            filters.append(f"CreationDate<='{created_to}T23:59:59.000+05:30'")
+            filters.append(f"CreationDate<='{created_to}T23:59:59.000{tz}'")
         
         query = " and ".join(filters)
         params = {
@@ -176,20 +178,20 @@ async def get_purchase_order_line_details(
             logger.warning("get_purchase_order_line_details: Argument Missing: po_number cannot be empty")
             raise ToolError(f"Argument po_number cannot be empty. Please provide the valid PO number")
         
-        if limit < 0 or limit > 100:
+        if limit < 1 or limit > 100:
             logger.warning(f"get_purchase_order_line_details: Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
             raise ToolError(f"Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
 
         if offset < 0:
-            logger.warning(f"get_purchase_order_line_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
+            logger.warning(f"get_purchase_order_line_details: Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+            raise ToolError(f"Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
         
         api_version = os.getenv("ORA_API_VERSION") or ORACLE_API_VERSION
         
         if not po_header_id:
             
             po_params = {
-                "q": f"OrderNumber={po_number}",
+                "q": f"OrderNumber='{esc(po_number)}'",
                 "onlyData": True
             }
             api_po_endpoint = f"/fscmRestApi/resources/{api_version}/purchaseOrders"
@@ -232,9 +234,6 @@ async def get_purchase_order_schedule_details(
             po_number: Purchase Order number,
             limit: Maximum number of schedules to return,
             offset: Number of schedules to skip
-
-        Note: If both po_number and po_header_id is known, then with po_header_id, SCHEDULES details of the PO can be retrieved with single API request
-              If there is no po_header_id, First request is to get po_header_id and Second request is to get po SCHEDULES details.
     """
     try:
         logger.info("Tool Calling STARTED: get_purchase_order_schedule_details")
@@ -244,24 +243,24 @@ async def get_purchase_order_schedule_details(
             logger.warning("get_purchase_order_schedule_details: Argument Missing: po_number cannot be empty")
             raise ToolError(f"Argument po_number cannot be empty. Please provide the valid PO number")
         
-        if limit < 0 or limit > 100:
-            logger.warning(f"get_purchase_order_schedule_details: Argument invalid: Limit should be > 0 or < 50. Current Limit is {limit}")
+        if limit < 1 or limit > 100:
+            logger.warning(f"get_purchase_order_schedule_details: Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
             raise ToolError(f"Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
 
         if offset < 0:
-            logger.warning(f"get_purchase_order_schedule_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            
+            logger.warning(f"get_purchase_order_schedule_details: Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+            raise ToolError(f"Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+
         api_version = os.getenv("ORA_API_VERSION") or ORACLE_API_VERSION
         api_endpoint = f"/fscmRestApi/resources/{api_version}/purchaseOrderSchedules"
         
         params = {
-            "q": f"OrderNumber={po_number}",
+            "q": f"OrderNumber='{esc(po_number)}'",
             "onlyData": True,
             "limit": limit,
             "offset": offset
         }
-        response = await oracle_get(ctx, endpoint=api_endpoint, params=params, tool_name="get_multiple_purchase_orders")
+        response = await oracle_get(ctx, endpoint=api_endpoint, params=params, tool_name="get_purchase_order_schedule_details")
             
         return response
     
@@ -297,20 +296,20 @@ async def get_po_receipt_details(
             logger.warning("get_po_receipt_details: Argument Missing: po_number cannot be empty")
             raise ToolError(f"Argument po_number cannot be empty. Please provide the valid PO number")
         
-        if limit < 0 or limit > 100:
+        if limit < 1 or limit > 100:
             logger.warning(f"get_po_receipt_details: Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
             raise ToolError(f"Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
 
         if offset < 0:
-            logger.warning(f"get_po_receipt_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
+            logger.warning(f"get_po_receipt_details: Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+            raise ToolError(f"Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
         
         api_version = os.getenv("ORA_API_VERSION") or ORACLE_API_VERSION
         
         if not po_header_id:
             
             po_params = {
-                "q": f"OrderNumber={po_number}",
+                "q": f"OrderNumber='{esc(po_number)}'",
                 "onlyData": True
             }
             api_po_endpoint = f"/fscmRestApi/resources/{api_version}/purchaseOrders"
@@ -369,20 +368,20 @@ async def get_po_invoice_details(
             logger.warning("get_po_invoice_details: Argument Missing: po_number cannot be empty")
             raise ToolError(f"Argument po_number cannot be empty. Please provide the valid PO number")
         
-        if limit < 0 or limit > 100:
+        if limit < 1 or limit > 100:
             logger.warning(f"get_po_invoice_details: Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
             raise ToolError(f"Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
 
         if offset < 0:
-            logger.warning(f"get_po_invoice_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
+            logger.warning(f"get_po_invoice_details: Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+            raise ToolError(f"Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
         
         api_version = os.getenv("ORA_API_VERSION") or ORACLE_API_VERSION
         
         if not po_header_id:
             
             po_params = {
-                "q": f"OrderNumber={po_number}",
+                "q": f"OrderNumber='{esc(po_number)}'",
                 "onlyData": True
             }
             api_po_endpoint = f"/fscmRestApi/resources/{api_version}/purchaseOrders"
@@ -441,20 +440,20 @@ async def get_po_shipment_details(
             logger.warning("get_po_shipment_details: Argument Missing: po_number cannot be empty")
             raise ToolError(f"Argument po_number cannot be empty. Please provide the valid PO number")
         
-        if limit < 0 or limit > 100:
+        if limit < 1 or limit > 100:
             logger.warning(f"get_po_shipment_details: Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
             raise ToolError(f"Argument invalid: Limit should be > 0 or < 100. Current Limit is {limit}")
 
         if offset < 0:
-            logger.warning(f"get_po_shipment_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
+            logger.warning(f"get_po_shipment_details: Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+            raise ToolError(f"Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
         
         api_version = os.getenv("ORA_API_VERSION") or ORACLE_API_VERSION
         
         if not po_header_id:
             
             po_params = {
-                "q": f"OrderNumber={po_number}",
+                "q": f"OrderNumber='{esc(po_number)}'",
                 "onlyData": True
             }
             api_po_endpoint = f"/fscmRestApi/resources/{api_version}/purchaseOrders"
@@ -476,7 +475,7 @@ async def get_po_shipment_details(
             "offset": offset
         }
 
-        logger.info("get_po_shipment_details: Retrieving PO Invoice details...")
+        logger.info("get_po_shipment_details: Retrieving PO Shipment details...")
         final_response = await oracle_get(ctx, endpoint=api_shipment_endpoint, params=shipment_params, tool_name="get_po_shipment_details")
         
         return final_response
@@ -508,7 +507,7 @@ async def get_supplier_details(
         api_supplier_endpoint = f"/fscmRestApi/resources/{api_version}/suppliers"
 
         supplier_params = {
-            "q": f"UPPER(Supplier) LIKE '%{esc(supplier_name)}%'",
+            "q": f"UPPER(Supplier) LIKE UPPER('%{esc(supplier_name)}%')",
             "onlyData": True
         }
 
@@ -530,7 +529,7 @@ async def get_supplier_sites_details(
     offset: int = 0
 ) -> dict:
     """
-        Get the Supplier details from Oracle Fusion
+        Get the Supplier Sites details from Oracle Fusion
 
         Args:
             supplier_name: Name of the supplier to be retrieved
@@ -539,7 +538,7 @@ async def get_supplier_sites_details(
             offset: Number of records to skip, default 0
     """
     try:
-        logger.info("Tool Calling STARTED: get_supplier_details")
+        logger.info("Tool Calling STARTED: get_supplier_sites_details")
         supplier_name = supplier_name.strip() if supplier_name else None
 
         if not supplier_name:
@@ -552,7 +551,7 @@ async def get_supplier_sites_details(
             api_supplier_endpoint = f"/fscmRestApi/resources/{api_version}/suppliers"
 
             supplier_params = {
-                "q": f"UPPER(Supplier) LIKE '%{esc(supplier_name)}%'",
+                "q": f"UPPER(Supplier) LIKE UPPER('%{esc(supplier_name)}%')",
                 "onlyData": True
             }
 
@@ -565,7 +564,7 @@ async def get_supplier_sites_details(
 
         if not supplier_id:
             logger.warning("get_supplier_sites_details: Argument Missing: Unable to retrieve the supplier_id. Check whether the Supplier Name is correct")
-            raise ToolError(f"Argument Missing: Unable to retrieve the po_header_id. Check whether the Supplier Name is correct")
+            raise ToolError(f"Argument Missing: Unable to retrieve the supplier_id. Check whether the Supplier Name is correct")
 
         api_supplier_sites_endpoint = f"/fscmRestApi/resources/{api_version}/suppliers/{supplier_id}/child/sites"
         
@@ -602,7 +601,7 @@ async def get_one_purchase_agreement_details(ctx: Context, agreement_number: str
             raise ToolError(f"Argument agreement_number cannot be empty. Please provide the valid agreement number")
         
         params = {
-            "q": f"AgreementNumber={agreement_number}",
+            "q": f"AgreementNumber='{esc(agreement_number)}'",
             "onlyData": True
         }
 
@@ -653,20 +652,20 @@ async def get_multiple_purchase_agreement_details(
         logger.info("Tool Calling STARTED: get_multiple_purchase_agreement_details")
 
         #Validate pagination
-        if limit < 0 or limit > 50:
+        if limit < 1 or limit > 50:
             logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: Limit should be > 0 or < 50. Current Limit is {limit}")
             raise ToolError(f"Argument invalid: Limit should be > 0 or < 50. Current Limit is {limit}")
 
         if offset < 0:
-            logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
+            logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+            raise ToolError(f"Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
 
         allowed_status = ["open", "closed", "canceled", "hold"]
         if status and status.lower() not in allowed_status:
             logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: Status should be one of {', '.join(allowed_status)}")
             raise ToolError(f"Argument invalid: Status should be one of {', '.join(allowed_status)}")
 
-        if sort_order not in ["asc", "desc"]:
+        if sort_order.lower() not in ["asc", "desc"]:
             logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: sort_order should be one of asc, desc")
             raise ToolError(f"Argument invalid: sort_order should be one of asc or desc")
 
@@ -674,6 +673,7 @@ async def get_multiple_purchase_agreement_details(
             logger.warning(f"get_multiple_purchase_agreement_details: Argument invalid: created_from cannot be after created_to")
             raise ToolError(f"Argument invalid: created_from cannot be greater than created_to")
 
+        tz = os.getenv("ORA_TIMEZONE_OFFSET") or DEFAULT_TZ_OFFSET
         filter = []
         if agreement_number_starts_with:
             filter.append(f"UPPER(AgreementNumber) LIKE UPPER('{esc(agreement_number_starts_with)}%')")
@@ -682,13 +682,13 @@ async def get_multiple_purchase_agreement_details(
         if buyer:
             filter.append(f"UPPER(BuyerFullName) LIKE UPPER('%{esc(buyer)}%')")
         if status:
-            filter.append(f"UPPER(StatusCode)= UPPER({esc(status)})")
+            filter.append(f"UPPER(StatusCode)= UPPER('{esc(status)}')")
         if procurement_business_unit:
-            filter.append(f"UPPER(ProcurementBU) = UPPER({esc(procurement_business_unit)})")
+            filter.append(f"UPPER(ProcurementBU) = UPPER('{esc(procurement_business_unit)}')")
         if created_from:
-            filter.append(f"CreationDate>={created_from}T00:00:00.000+05:30;")
+            filter.append(f"CreationDate>='{created_from}T00:00:00.000{tz}'")
         if created_to:
-            filter.append(f"CreationDate<{created_to}T23:59:59.000+05:30;")
+            filter.append(f"CreationDate<='{created_to}T23:59:59.000{tz}'")
 
         query = " and ".join(filter)
         params = {
@@ -742,26 +742,26 @@ async def get_purchase_agreement_lines_details(
             logger.warning("get_purchase_agreement_lines_details: Argument Missing: agreement_number cannot be empty")
             raise ToolError(f"Argument agreement_number cannot be empty. Please provide the valid Agreement number")
         
-        if limit < 0 or limit > 200:
+        if limit < 1 or limit > 200:
             logger.warning(f"get_purchase_agreement_lines_details: Argument invalid: Limit should be > 0 or < 200. Current Limit is {limit}")
             raise ToolError(f"Argument invalid: Limit should be > 0 or < 200. Current Limit is {limit}")
 
         if offset < 0:
-            logger.warning(f"get_purchase_agreement_lines_details: Argument invalid: Offset should be > 0. Current Offset is {offset}")
-            raise ToolError(f"Argument invalid: Offset should be > 0. Current Offset is {offset}")
+            logger.warning(f"get_purchase_agreement_lines_details: Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
+            raise ToolError(f"Argument invalid: Offset should be 0 or greater. Current Offset is {offset}")
         
         api_version = os.getenv("ORA_API_VERSION") or ORACLE_API_VERSION
         
         if not agreement_header_id:
             
             agreement_params = {
-                "q": f"AgreementNumber={agreement_number}",
+                "q": f"AgreementNumber='{esc(agreement_number)}'",
                 "onlyData": True
             }
             api_po_endpoint = f"/fscmRestApi/resources/{api_version}/purchaseAgreements"
             logger.info("get_purchase_agreement_lines_details: Retrieving agreement_header_id...")
 
-            agreement_response = await oracle_get(ctx, endpoint=api_po_endpoint, params=agreement_params, tool_name="get_purchase_agreement_line_details")
+            agreement_response = await oracle_get(ctx, endpoint=api_po_endpoint, params=agreement_params, tool_name="get_purchase_agreement_lines_details")
             items = agreement_response.get("items",[])
 
             agreement_header_id = items[0]["AgreementHeaderId"] if items else None
@@ -777,7 +777,7 @@ async def get_purchase_agreement_lines_details(
             "offset": offset
         }
         logger.info("get_purchase_agreement_lines_details: Retrieving Agreement line details...")
-        final_response = await oracle_get(ctx, endpoint=api_line_endpoint, params=line_params, tool_name="get_purchase_agreement_line_details")
+        final_response = await oracle_get(ctx, endpoint=api_line_endpoint, params=line_params, tool_name="get_purchase_agreement_lines_details")
         
         return final_response
 
