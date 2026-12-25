@@ -1,6 +1,6 @@
 [project]
 name = "oracle-fusion-purchasing-mcp"
-version = "0.2.0"
+version = "0.2.1"
 description = "An MCP server for interacting with Oracle Fusion Cloud Purchasing APIs"
 readme = "README.md"
 requires-python = ">=3.12"

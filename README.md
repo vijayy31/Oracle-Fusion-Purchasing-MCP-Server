@@ -5,7 +5,7 @@ A read-Only MCP server uses STDIO transport that connects AI assistants to Oracl
 This server provides tools to retrieve and search purchasing information, including purchase orders, PO lines, schedules, receipts, invoices, shipments, suppliers and purchase agreements.
 (solely for Purchasing module)
 
-### What's New in 0.2.0
+### What's New in 0.2.1
 - Uses Oracle REST Framework version 2 for all API requests.
 - Fixed purchase agreement search filters (status, business unit and date range).
 - Supplier search is now case-insensitive.
